@@ -1,0 +1,53 @@
+# Publish the website: the pages are Yoink-Backup/yoink's own Markdown at main, built by that repository's
+# scripts/build_site.py with its hash-locked generator, in the image its own pipeline builds the site in. The build
+# fails on a broken link, so a broken site is never published. Every hour, on a change here, and by hand.
+name: pages
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    container: python:3.15.2@sha256:e4bc83a3314d078d651f06c8440e9a03ba892ee2f6577437f174abd8731fb343
+    env:
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PIP_ROOT_USER_ACTION: ignore
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Yoink-Backup/yoink
+          ref: main
+      - name: the checkout belongs to another user than the container's
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: the site's lock, by hash
+        run: 'pip install --only-binary=:all: --require-hashes --no-deps --requirement tools/python/requirements-site.txt'
+      - name: build the site and check its links
+        run: python3 scripts/build_site.py
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dist/site/html
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
