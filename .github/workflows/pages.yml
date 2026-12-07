@@ -1,6 +1,7 @@
 # Publish the website: the pages are Yoink-Backup/yoink's own Markdown at main, built by that repository's
 # scripts/build_site.py with its hash-locked generator, in the image its own pipeline builds the site in. The build
-# fails on a broken link, so a broken site is never published. Every hour, on a change here, and by hand.
+# fails on a broken link, so a broken site is never published. Every hour, on a change here, by hand, and when
+# Yoink-Backup/yoink's workflow publish asks for it after a push to its main (repository dispatch `publish`).
 name: pages
 
 on:
@@ -9,6 +10,8 @@ on:
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
+  repository_dispatch:
+    types: [publish]
 
 permissions:
   contents: read
